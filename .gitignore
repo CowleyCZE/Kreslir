@@ -1,26 +1,40 @@
 # Dependencies
-/node_modules
-/frontend/node_modules
-/backend/venv
+node_modules/
+frontend/node_modules/
+backend/venv/
+backend/.venv/
+.venv/
+venv/
 
 # Build output
-/frontend/dist
+frontend/dist/
+dist/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
 # Logs
 *.log
-/server.log
-/backend/server.log
+server.log
+backend/server.log
+
+# Local data / databases (vytváří se při běhu, viz backend/main.py)
+*.sqlite3
+*.db
+*.db-journal
+backend/games.db
 
 # Local files
 /app
 /.idea
 /.vscode
-*.sqlite3
-*.db
-*.db-journal
+.DS_Store
 
-# Secrets
+# Secrets (skutečné hodnoty nikdy necommitovat; příklady bez hodnot ano)
 *.pem
 .env
-.env*
+.env.*
 !/.env.example
+!**/.env.example

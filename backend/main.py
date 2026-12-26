@@ -13,6 +13,11 @@ from pathlib import Path
 from datetime import datetime
 from collections import defaultdict
 
+try:
+    from rate_limit import SlidingWindowRateLimiter
+except ImportError:  # spuštění jako balíček backend.main
+    from backend.rate_limit import SlidingWindowRateLimiter
+
 app = FastAPI(
     title="Kreslir Backend",
     description="Backend pro kreslicí hru",
@@ -286,6 +291,15 @@ class ConnectionManager:
             await asyncio.gather(*coros, return_exceptions=True)
 manager = ConnectionManager()
 
+# Omezení četnosti zpráv per hráč (KRE-03): (max zpráv, okno v sekundách).
+# Kreslení posílá tahy často, proto má vyšší limit než tipy.
+RATE_LIMITS = {
+    "drawing_data": (600, 60.0),
+    "guess": (30, 60.0),
+    "default": (120, 60.0),
+}
+rate_limiter = SlidingWindowRateLimiter()
+
 # Initialize SQLite DB for leaderboard/history
 DB_PATH = Path("games.db")
 _conn: sqlite3.Connection = sqlite3.connect(str(DB_PATH), check_same_thread=False)
@@ -478,6 +492,12 @@ async def websocket_endpoint(websocket: WebSocket, game_code: str, username: str
         while True:
             data = await websocket.receive_text()
             message = json.loads(data)
+            msg_type = message.get("type", "default")
+            limit, window = RATE_LIMITS.get(msg_type, RATE_LIMITS["default"])
+            if not rate_limiter.allow((game_code, username, msg_type), limit, window):
+                await manager.send_personal_message(
+                    {"type": "rate_limited", "message_type": msg_type}, websocket)
+                continue
             game_state = manager.game_states.get(game_code)
             if not game_state: break
 
